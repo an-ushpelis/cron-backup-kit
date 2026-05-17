@@ -1,0 +1,4 @@
+# Job settings read by bin/cron-backup.
+source: /srv/data
+dest: /var/backups/cron-backup
+keep: 7
