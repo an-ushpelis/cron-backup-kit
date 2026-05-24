@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Cron entry point: run one backup pass under a lock file.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "${SCRIPT_DIR}/.." && pwd)
+
+# shellcheck source=../lib/backup_lib.sh
+. "${ROOT_DIR}/lib/backup_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: cron-backup [options]
+
+  -c, --config PATH   YAML config file (default: config/backup.yml)
+  -s, --source DIR    directory to archive
+  -d, --dest DIR      where archives are written
+  -k, --keep N        archives to retain (default: 7)
+  -n, --dry-run       print the resolved plan and exit
+  -h, --help          show this help
+USAGE
+}
+
+need_value() {
+  [ "$#" -ge 2 ] || die "missing value for $1"
+}
+
+main() {
+  local config="${ROOT_DIR}/config/backup.yml"
+  local source="" dest="" keep=""
+  local dry_run=0
+
+  while [ "$#" -gt 0 ]; do
+    case $1 in
+      -c|--config) need_value "$@"; config=$2; shift 2 ;;
+      -s|--source) need_value "$@"; source=$2; shift 2 ;;
+      -d|--dest) need_value "$@"; dest=$2; shift 2 ;;
+      -k|--keep) need_value "$@"; keep=$2; shift 2 ;;
+      -n|--dry-run) dry_run=1; shift ;;
+      -h|--help) usage; return 0 ;;
+      *) usage >&2; return 2 ;;
+    esac
+  done
+
+  if [ -z "$source" ]; then
+    source=$(config_get "$config" source) || die "no source in ${config}"
+  fi
+  if [ -z "$dest" ]; then
+    dest=$(config_get "$config" dest) || die "no dest in ${config}"
+  fi
+  if [ -z "$keep" ]; then
+    keep=$(config_get "$config" keep) || keep=7
+  fi
+
+  case $keep in
+    ''|*[!0-9]*) die "keep must be a positive integer" ;;
+  esac
+  [ "$keep" -ge 1 ] || die "keep must be at least 1"
+
+  if [ "$dry_run" -eq 1 ]; then
+    log "dry run: source=${source} dest=${dest} keep=${keep}"
+    return 0
+  fi
+
+  local lock="${BACKUP_LOCK_DIR}"
+  if ! acquire_lock "$lock"; then
+    log "another backup is running"
+    return 0
+  fi
+  trap 'release_lock "$lock"' EXIT
+
+  run_backup "$source" "$dest" "$keep" >/dev/null
+}
+
+main "$@"
