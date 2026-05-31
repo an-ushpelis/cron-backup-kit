@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "backup.schema.json",
+  "title": "Cron backup config",
+  "description": "Shape of the YAML settings file read by bin/cron-backup.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "dest"],
+  "properties": {
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Directory that gets archived."
+    },
+    "dest": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Directory where tar.gz archives are written."
+    },
+    "keep": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 7,
+      "description": "Number of newest archives to retain."
+    }
+  }
+}
