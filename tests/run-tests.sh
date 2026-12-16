@@ -82,4 +82,17 @@ case $out in
   *) printf 'FAIL lock output: %s\n' "$out"; exit 1 ;;
 esac
 
+printf '# stale lock\n'
+mkdir -p "${TMP_DIR}/stale"
+printf '999999\n' > "${TMP_DIR}/stale/pid"
+BACKUP_LOCK_DIR="${TMP_DIR}/stale" "${ROOT_DIR}/bin/cron-backup" --source "${TMP_DIR}/data" --dest "${TMP_DIR}/arch2" --keep 2 >/dev/null
+count=$(find "${TMP_DIR}/arch2" -maxdepth 1 -name '*.tar.gz' | wc -l | tr -d ' ')
+assert_eq "stale lock recovered" "1" "$count"
+if [ -d "${TMP_DIR}/stale" ]; then
+  printf 'FAIL stale lock left behind\n'
+  exit 1
+else
+  printf 'ok   lock released after run\n'
+fi
+
 printf 'all checks passed\n'
